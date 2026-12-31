@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animal Sound Matching Game</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            background-color: #eef9ff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        p {
+            color: #7f8c8d;
+            font-size: 1.2rem;
+            margin-top: 0;
+        }
+        #speaker-btn {
+            background-color: #3498db;
+            border: none;
+            border-radius: 50%;
+            width: 120px;
+            height: 120px;
+            font-size: 50px;
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+            transition: transform 0.1s, background-color 0.2s;
+            margin: 20px 0;
+        }
+        #speaker-btn:hover {
+            background-color: #2980b9;
+        }
+        #speaker-btn:active {
+            transform: scale(0.95);
+        }
+        #choices {
+            display: flex;
+            justify-content: center;
+            gap: 25px;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+        .card {
+            background: white;
+            border: 4px solid #bdc3c7;
+            border-radius: 15px;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            border-color: #3498db;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+        }
+        .card img {
+            width: 150px;
+            height: 150px;
+            object-fit: contain;
+            display: block;
+        }
+        #feedback {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-top: 25px;
+            height: 40px;
+        }
+        .correct { color: #2ecc71; }
+        .wrong { color: #e74c3c; }
+        
+        /* Celebration overlay */
+        #confetti {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 999;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Listen and Choose!</h1>
+    <p>Click the big blue button to hear the sound, then pick the animal.</p>
+
+    <button id="speaker-btn" onclick="playCurrentSound()">🔊</button>
+
+    <div id="choices"></div>
+    <div id="feedback"></div>
+    
+    <canvas id="confetti"></canvas>
+
+    <script>
+        // Game data using high-quality open-source animal images and real audio clips
+        const animals = [
+            { name: "Lion", sound: "https://upload.wikimedia.org/wikipedia/commons/8/88/Lion_Mad.ogg", img: "https://upload.wikimedia.org/wikipedia/commons/9/9e/Lion_%28Panthera_leo%29_male_6y.jpg" },
+            { name: "Cat", sound: "https://upload.wikimedia.org/wikipedia/commons/0/0c/Meow_domestic_cat.ogg", img: "https://upload.wikimedia.org/wikipedia/commons/4/4d/Cat_November_2010-1a.jpg" },
+            { name: "Dog", sound: "https://upload.wikimedia.org/wikipedia/commons/b/be/Dog_barking.webm", img: "https://upload.wikimedia.org/wikipedia/commons/a/af/Golden_retriever_eating_pigs_foot.jpg" },
+            { name: "Cow", sound: "https://www.google.com/logos/fnbx/animal_sounds/cow.mp3", img: "https://upload.wikimedia.org/wikipedia/commons/0/0c/Cow_female_black_white.jpg" },
+            { name: "Rooster", sound: "https://upload.wikimedia.org/wikipedia/commons/c/c5/Rooster_crowing.ogg", img: "https://upload.wikimedia.org/wikipedia/commons/6/60/Rooster_portrait2.jpg" },
+            { name: "Sheep", sound: "https://upload.wikimedia.org/wikipedia/commons/1/13/Sheep_bleating.ogg", img: "https://upload.wikimedia.org/wikipedia/commons/c/c4/Lleyn_sheep.jpg" },
+            { name: "Elephant", sound: "magiaz-elephant-481274.mp3", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Elephas_maximus_%28Bandipur%29.jpg/960px-Elephas_maximus_%28Bandipur%29.jpg" }
+        ];
+
+        let currentAnimal = null;
+        let audio = new Audio();
+
+        function startGame() {
+            document.getElementById('feedback').innerText = "";
+            document.getElementById('feedback').className = "";
+            
+            // Pick a random target animal
+            currentAnimal = animals[Math.floor(Math.random() * animals.length)];
+            
+            // Setup options (Target + 2 random incorrect ones)
+            let options = [currentAnimal];
+            while (options.length < 3) {
+                let randomAnimal = animals[Math.floor(Math.random() * animals.length)];
+                if (!options.includes(randomAnimal)) {
+                    options.push(randomAnimal);
+                }
+            }
+            
+            // Shuffle options layout
+            options.sort(() => Math.random() - 0.5);
+            
+            // Render choice cards
+            const choicesDiv = document.getElementById('choices');
+            choicesDiv.innerHTML = "";
+            options.forEach(animal => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `<img src="${animal.img}" alt="${animal.name}">`;
+                card.onclick = () => checkAnswer(animal.name, card);
+                choicesDiv.appendChild(card);
+            });
+
+            // Automatically play sound at start
+            audio.src = currentAnimal.sound;
+            playCurrentSound();
+        }
+
+        function playCurrentSound() {
+            audio.play().catch(e => console.log("Click the screen first to allow audio playback"));
+        }
+
+        function checkAnswer(chosenName, cardElement) {
+            const feedback = document.getElementById('feedback');
+            
+            if (chosenName === currentAnimal.name) {
+                feedback.innerText = "🎉 Correct! Good job!";
+                feedback.className = "correct";
+                cardElement.style.borderColor = "#2ecc71";
+                cardElement.style.background = "#e8f8f5";
+                triggerConfetti();
+                
+                // Load next animal after 2.5 seconds
+                setTimeout(startGame, 2500);
+            } else {
+                feedback.innerText = "❌ Try again!";
+                feedback.className = "wrong";
+                cardElement.style.borderColor = "#e74c3c";
+                cardElement.style.background = "#fdedec";
+                
+                // Reset card color back to normal shortly after a wrong guess
+                setTimeout(() => {
+                    cardElement.style.borderColor = "#bdc3c7";
+                    cardElement.style.background = "white";
+                }, 1000);
+            }
+        }
+
+        // Simple built-in visual celebration logic
+        function triggerConfetti() {
+            const canvas = document.getElementById('confetti');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            let particles = [];
+            for (let i = 0; i < 60; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height - canvas.height,
+                    r: Math.random() * 6 + 4,
+                    d: Math.random() * canvas.height,
+                    color: `hsl(${Math.random() * 360}, 100%, 50%)`,
+                    tilt: Math.random() * 10 - 5
+                });
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach((p, idx) => {
+                    ctx.beginPath();
+                    ctx.lineWidth = p.r;
+                    ctx.strokeStyle = p.color;
+                    ctx.moveTo(p.x + p.tilt + p.r/2, p.y);
+                    ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r/2);
+                    ctx.stroke();
+                    
+                    p.y += Math.random() * 3 + 2;
+                    p.tilt += Math.sin(p.y / 10) * 0.5;
+                });
+                
+                if (particles.some(p => p.y < canvas.height)) {
+                    requestAnimationFrame(draw);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+            draw();
+        }
+
+        // Start game when page completely loads
+        window.onload = startGame;
+    </script>
+</body>
+</html>

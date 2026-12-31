@@ -1,0 +1,2 @@
+Open Start Lakshmi's Animal Game on the desktop shortcut
+Go to http://192.168.0.103:8000/animal_game.html
